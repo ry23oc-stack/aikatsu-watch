@@ -1,0 +1,36 @@
+name: Xの投稿を登録
+description: 公式Xで見つけたグッズ・イベント情報を一覧と締切通知に追加します
+title: "[登録] "
+body:
+  - type: input
+    id: url
+    attributes:
+      label: URL
+      description: Xの投稿URL（共有→リンクをコピー）
+      placeholder: https://x.com/aikatsu_anime/status/...
+    validations:
+      required: true
+  - type: input
+    id: title
+    attributes:
+      label: タイトル
+      description: 何のお知らせか（例：〇〇コラボグッズ 予約受付）
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: 種類
+      options: [商品, イベント, キャンペーン, ニュース]
+    validations:
+      required: true
+  - type: input
+    id: deadline
+    attributes:
+      label: 締切日時
+      description: 例「2027-01-11 23:59」や「1/11 23:59」。時刻を省略すると23:59。なければ空欄
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 締切の種類
+      options: [締切, 受付, 入金, 販売]
