@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>アイカツ！ウォッチ</title>
+<meta name="theme-color" content="#e8508b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="アイカツWatch">
+<style>
+:root{
+  --bg:#fff7fa;--card:#fff;--ink:#2a1f26;--sub:#7a6a73;--line:#f1dbe4;
+  --pink:#e8508b;--pink-soft:#fde6ef;--red:#d6334a;--red-soft:#fde3e6;
+  --amber:#b8730a;--amber-soft:#fdf0d8;--gray-soft:#f2eef0;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#1b1418;--card:#261c22;--ink:#f6eaf0;--sub:#b39fab;--line:#3a2b33;
+  --pink:#ff7aab;--pink-soft:#41222f;--red:#ff6b7f;--red-soft:#46202a;
+  --amber:#f2b453;--amber-soft:#3f3020;--gray-soft:#30262b;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+  padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:20px;letter-spacing:.02em}
+h1 span{color:var(--pink)}
+.meta{color:var(--sub);font-size:12px;margin-top:2px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px}
+.tab[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff}
+main{padding:12px 12px 0;max-width:720px;margin:0 auto}
+h2{font-size:13px;color:var(--sub);margin:18px 4px 8px;font-weight:600}
+.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;color:inherit;text-decoration:none}
+.row{display:flex;gap:10px}
+.thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none;background:var(--gray-soft)}
+.body{min-width:0;flex:1}
+.top{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--sub)}
+.cat{background:var(--pink-soft);color:var(--pink);border-radius:6px;padding:1px 7px;font-weight:600}
+.title{font-weight:600;margin:3px 0 0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.dl{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.d{display:flex;align-items:center;gap:8px;font-size:13px;border-radius:8px;padding:5px 8px;background:var(--gray-soft)}
+.d b{font-variant-numeric:tabular-nums}
+.d .k{font-size:11px;font-weight:700;border-radius:5px;padding:0 6px;background:var(--card)}
+.d .rem{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.d.hot{background:var(--red-soft);color:var(--red)}
+.d.warm{background:var(--amber-soft);color:var(--amber)}
+.d.past{opacity:.5}
+.empty{color:var(--sub);text-align:center;padding:30px 0}
+.actions{display:flex;gap:8px;margin:14px 0 4px}
+.btn{flex:1;text-align:center;border-radius:12px;padding:10px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid var(--pink);color:var(--pink);background:var(--card)}
+.btn.primary{background:var(--pink);color:#fff}
+.src{font-size:11px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <h1>アイカツ！<span>ウォッチ</span></h1>
+  <div class="meta" id="meta">読み込み中…</div>
+  <div class="tabs" id="tabs" role="toolbar"></div>
+</header>
+<main>
+  <div class="actions">
+    <a class="btn primary" id="addX" target="_blank" rel="noopener">＋ Xの投稿を登録</a>
+    <a class="btn" href="https://x.com/aikatsu_anime" target="_blank" rel="noopener">公式Xを見る</a>
+  </div>
+  <div id="list"></div>
+</main>
+<script src="items.js"></script>
+<script>
+// GitHub のリポジトリ（Pages の URL から自動判定。違う場合はここを書き換え）
+const REPO = (() => {
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/);
+  const p = location.pathname.split('/').filter(Boolean)[0];
+  return m && p ? `${m[1]}/${p}` : '';
+})();
+document.getElementById('addX').href = REPO
+  ? `https://github.com/${REPO}/issues/new?template=add-x-post.yml`
+  : 'https://github.com/';
+
+const TABS = ['締切が近い', 'すべて', '商品', 'イベント', 'キャンペーン', 'ニュース', 'X'];
+let tab = localStorage.getItem('tab') || TABS[0];
+let data = {items: []};
+
+const tabsEl = document.getElementById('tabs');
+TABS.forEach(t => {
+  const b = document.createElement('button');
+  b.className = 'tab'; b.textContent = t;
+  b.onclick = () => { tab = t; localStorage.setItem('tab', t); render(); };
+  tabsEl.append(b);
+});
+
+const pad = n => String(n).padStart(2, '0');
+const W = '日月火水木金土';
+function fmtDate(d){ return `${d.getMonth()+1}/${d.getDate()}(${W[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function remain(ms){
+  if (ms <= 0) return '終了';
+  const h = Math.floor(ms / 36e5);
+  if (h < 1) return `あと${Math.max(1, Math.floor(ms / 6e4))}分`;
+  if (h < 48) return `あと${h}時間`;
+  return `あと${Math.floor(h / 24)}日`;
+}
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function nextDeadline(it, now){
+  const fut = (it.deadlines || []).map(d => ({...d, t: new Date(d.end)})).filter(d => d.t > now);
+  fut.sort((a, b) => a.t - b.t);
+  return fut[0];
+}
+
+function card(it, now){
+  const dls = (it.deadlines || []).map(d => ({...d, t: new Date(d.end)})).sort((a, b) => a.t - b.t);
+  const rows = dls.map(d => {
+    const ms = d.t - now;
+    const cls = ms <= 0 ? 'past' : ms < 3*864e5 ? 'hot' : ms < 7*864e5 ? 'warm' : '';
+    return `<div class="d ${cls}" title="${esc(d.line)}"><span class="k">${esc(d.kind)}</span><b>${fmtDate(d.t)}</b><span class="rem">${remain(ms)}</span></div>`;
+  }).join('');
+  const img = it.thumb ? `<img class="thumb" loading="lazy" src="${esc(it.thumb)}" alt="">` : '';
+  return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">
+    <div class="row">${img}<div class="body">
+      <div class="top"><span class="cat">${esc(it.category)}</span><span>${esc(it.date)}</span><span class="src">${esc(it.source)}</span></div>
+      <p class="title">${esc(it.title)}</p>
+    </div></div>
+    ${rows ? `<div class="dl">${rows}</div>` : ''}
+  </a>`;
+}
+
+function render(){
+  [...tabsEl.children].forEach(b => b.setAttribute('aria-pressed', b.textContent === tab));
+  const now = new Date();
+  const list = document.getElementById('list');
+  let items = data.items;
+  let html = '';
+  if (tab === '締切が近い'){
+    const withDl = items.map(it => ({it, n: nextDeadline(it, now)})).filter(x => x.n);
+    withDl.sort((a, b) => a.n.t - b.n.t);
+    const groups = [['3日以内', 3], ['7日以内', 7], ['30日以内', 30], ['それ以降', Infinity]];
+    let lo = 0;
+    for (const [label, days] of groups){
+      const g = withDl.filter(x => { const d = (x.n.t - now) / 864e5; return d > lo && d <= days; });
+      if (g.length) html += `<h2>${label}</h2>` + g.map(x => card(x.it, now)).join('');
+      lo = days;
+    }
+    if (!html) html = '<p class="empty">いま受付中の締切はありません</p>';
+  } else {
+    if (tab !== 'すべて') items = items.filter(it => it.category === tab);
+    html = items.map(it => card(it, now)).join('') || '<p class="empty">まだありません</p>';
+  }
+  list.innerHTML = html;
+}
+
+async function load(){
+  try {
+    if (location.protocol === 'file:') throw new Error('file');
+    const r = await fetch('items.json?' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+    try { localStorage.setItem('cache', JSON.stringify(data)); } catch (_) {}
+  } catch (e) {
+    // ファイルを直接開いた場合などは items.js（window.ITEMS_DATA）を使う
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem('cache') || 'null'); } catch (_) {}
+    data = window.ITEMS_DATA || cached || {items: []};
+  }
+  const u = data.updated ? new Date(data.updated) : null;
+  document.getElementById('meta').textContent =
+    `${data.items.length}件 ・ 最終更新 ${u ? fmtDate(u) : '-'} ・ 公式サイト＋手動登録`;
+  render();
+}
+load();
+setInterval(render, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
