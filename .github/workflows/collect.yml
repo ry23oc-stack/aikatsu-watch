@@ -1,0 +1,63 @@
+name: collect
+
+on:
+  schedule:
+    - cron: "7 * * * *"      # 毎時7分（GitHubの混雑で数分〜十数分遅れることがあります）
+  workflow_dispatch:          # 手動実行ボタン
+  issues:
+    types: [opened]           # 「Xの投稿を登録」フォーム
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    # Issue からの実行は、リポジトリの持ち主が登録フォームで作ったものだけ
+    if: >
+      github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner &&
+       startsWith(github.event.issue.title, '[登録]'))
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 手動登録を追加
+        if: github.event_name == 'issues'
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python collector/add_manual.py | tee result.txt
+
+      - name: 収集と通知
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TZ: Asia/Tokyo
+        run: python collector/collect.py
+
+      - name: 結果を保存
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data docs/items.json docs/items.js
+          git diff --cached --quiet || git commit -m "update $(date -u +%FT%TZ)"
+          git pull --rebase --autostash && git push
+
+      - name: Issue を閉じる
+        if: github.event_name == 'issues' && success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue close ${{ github.event.issue.number }} -R ${{ github.repository }} -c "$(cat result.txt)"
+
+      - name: 失敗を Issue に書く
+        if: github.event_name == 'issues' && failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue comment ${{ github.event.issue.number }} -R ${{ github.repository }} -b "登録に失敗しました。Actions のログを確認してください。"
